@@ -1,0 +1,44 @@
+{
+ "men_nophoto": {
+  "name_center": [
+   541.0,
+   1068.5
+  ],
+  "date_center": [
+   540.0,
+   1144.0
+  ],
+  "name_default": 44,
+  "date_default": 40,
+  "name_weight": "Black",
+  "date_weight": 700
+ },
+ "men_photo": {
+  "name_center": [
+   541.0,
+   1068.5
+  ],
+  "date_center": [
+   540.0,
+   1144.0
+  ],
+  "name_default": 44,
+  "date_default": 40,
+  "name_weight": "Black",
+  "date_weight": 700,
+  "photo": {
+   "badge_center": [
+    538,
+    705
+   ],
+   "badge_radius": 100,
+   "paste_box": [
+    258,
+    499,
+    823,
+    955
+   ],
+   "note": "published with-photo design: no ring is drawn above the portrait and the portrait is not clipped to a circle; it is a background-removed cutout over the crowd. Badge disc measured r=100 at (538,705); the portrait bbox 258-823 x 499-955 covers it with margin."
+  }
+ }
+}

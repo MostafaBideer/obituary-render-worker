@@ -1,0 +1,66 @@
+name: obituary-render-cycle
+
+# One render cycle per run. Started by the Supabase watchdog (workflow_dispatch) whenever a case is
+# waiting, and by hand from the Actions tab. No schedule: a run only exists when there is work, so the
+# free minutes are never burned on empty cycles.
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: why this cycle was started
+        required: false
+        default: queue
+
+concurrency:
+  group: obituary-render-cycle
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  cycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: prepare the work root the pipeline expects
+        run: |
+          sudo mkdir -p /downloads/intake-render-work
+          sudo chown -R "$USER":"$(id -gn)" /downloads
+          test -w /downloads/intake-render-work
+
+      - name: install the pipeline dependencies
+        run: pip install -r requirements.txt
+
+      - name: cache the cutout model (u2net, 176 MB)
+        uses: actions/cache@v4
+        with:
+          path: ~/.u2net
+          key: u2net-onnx-v1
+
+      - name: one render cycle
+        env:
+          INTAKE_RENDER_KEY: ${{ secrets.INTAKE_RENDER_KEY }}
+          OBIT_WORK: /downloads/intake-render-work
+        run: |
+          set +e
+          python run_cycle.py
+          rc=$?
+          echo "CYCLE_EXIT=$rc" >> "$GITHUB_ENV"
+          exit $rc
+
+      - name: keep the cycle log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cycle-log-${{ github.run_id }}
+          path: /downloads/intake-render-work/cycle.log.jsonl
+          if-no-files-found: ignore
+          retention-days: 7
