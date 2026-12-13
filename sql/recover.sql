@@ -12,7 +12,7 @@
 create table if not exists public.intake_preview_recoveries (
   id            bigserial primary key,
   preview_id    uuid        not null,
-  submission_id uuid        not null,
+  submission_id text        not null,
   state         text        not null,
   lease_generation integer  not null,
   result        text,
@@ -32,7 +32,7 @@ language sql immutable as $$
 $$;
 
 create or replace function public.render_recover(p_limit integer default 1, p_max_attempts integer default 3)
-returns table (submission_id uuid, preview_id uuid, reason text, attempt integer)
+returns table (submission_id text, preview_id uuid, reason text, attempt integer)
 language plpgsql
 as $$
 declare
