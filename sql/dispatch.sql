@@ -67,6 +67,21 @@ begin
     return jsonb_build_object('watchdog', watchdog, 'dispatched', false, 'reason', 'recent_dispatch', 'at', now());
   end if;
 
+  -- A submission the worker can see but can never claim (a gate blocks it before it is ever claimed)
+  -- keeps render_work_pending() true forever. Never let that burn runner minutes: cap the dispatches
+  -- per half hour and say so once, so it reaches the owner instead of spinning.
+  if (select count(*) from public.render_dispatch_log where requested_at > now() - interval '30 minutes') >= 10 then
+    insert into public.stall_alerts (submission_id, reason, waited_s)
+    select s.id, 'render_dispatch_throttled', 0
+      from public.intake_submissions s
+     where s.state = 'validation_pending' and s.case_id is null and s.test_only = 0
+       and not exists (select 1 from public.intake_preview_jobs j where j.submission_id = s.id)
+       and not exists (select 1 from public.stall_alerts a
+                        where a.submission_id = s.id and a.reason = 'render_dispatch_throttled' and not a.acked)
+     limit 1;
+    return jsonb_build_object('watchdog', watchdog, 'dispatched', false, 'reason', 'throttled', 'at', now());
+  end if;
+
   tok  := public.render_secret('render_dispatch_token');
   repo := public.render_secret('render_dispatch_repo');
   wf   := coalesce(public.render_secret('render_dispatch_workflow'), 'render.yml');
