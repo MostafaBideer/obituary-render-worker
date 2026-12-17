@@ -335,7 +335,7 @@ def job_inputs(claim):
     # a name unit present in fullName must be present in imageName (never drop a name unit)
     from collections import Counter
     img_c = Counter(_norm(t) for t in f['imageName'].replace('/', ' ').split())
-    full_c = Counter(_norm(t) for t in f['fullName'].split())
+    full_c = Counter(_norm(t) for t in f['fullName'].replace('/', ' ').split())
     lost = [t for t, n in full_c.items() if img_c[t] < n]
     if lost:
         raise JobFieldError('imageName lacks name unit(s) of fullName: %s' % ' '.join(lost))
@@ -393,6 +393,20 @@ def cmd_job(sid):
         if missing:
             print('STOP rendered files missing for required variants:', missing); return 3
     return rc
+
+
+def _post_failure(claim, code, detail):
+    """Report a gate stop to the server at once. Without this the job stays 'rendering' until its
+    10-minute lease expires, and the app shows the case as stopped for that whole time."""
+    job = claim['job']; pid = claim['previewId']
+    body = {'previewId': pid, 'leaseToken': claim['leaseToken'], 'leaseGeneration': job['leaseGeneration'],
+            'result': {'operationId': pid, 'jobDigest': job['jobDigest'],
+                       'leaseGeneration': job['leaseGeneration'], 'fence': job['fence'],
+                       'state': 'review_required', 'reasonCodes': [code]}}
+    st, r = call('POST', '/internal/intake-render/%s/result' % pid, body,
+                 headers=_lease_headers(claim['leaseToken'], job['leaseGeneration']))
+    print('FAILURE_RESULT', st, json.dumps(r, ensure_ascii=False)[:300] if isinstance(r, dict) else str(r)[:300])
+    return st
 
 
 def _fail(sid, stage, st, resp):
@@ -651,7 +665,13 @@ def _cycle_body(done):
             _write_durable(_state_path(), state)
             return done('gate', submissionId=sid, previewId=pid, step='coverage',
                         reason='%s px exposed, review %s' % (dec['exposed_px'], dec.get('review_image')))
-        return done('gate', submissionId=sid, previewId=pid, step='render', reason=str(dec.get('stopped') or 'render stopped')[:180])
+        reason = str(dec.get('stopped') or 'render stopped')
+        try:
+            c2 = json.load(open(os.path.join(d, 'claim.json')))
+            _post_failure(c2, 'fields_schema_mismatch' if 'JOB_FIELD' in reason else 'render_execution_failed', reason)
+        except Exception as e:
+            print('FAILURE_RESULT_SKIPPED', e)
+        return done('gate', submissionId=sid, previewId=pid, step='render', reason=reason[:180])
     if cmd_status(sid, 'status') != 0:
         return done('lease' if _lease_error(*LAST_ERR) else 'http', submissionId=sid, previewId=pid, step='status')
     rc = cmd_finish(sid)
