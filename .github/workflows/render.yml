@@ -9,6 +9,10 @@ on:
   # has to pick work up, never to repair it.
   schedule:
     - cron: '*/10 * * * *'
+  # The Supabase watchdog fires this the moment a case arrives, so a cycle starts in seconds
+  # instead of waiting for the next schedule tick. The schedule stays as the fallback.
+  repository_dispatch:
+    types: [obituary-case]
   workflow_dispatch:
     inputs:
       reason:
