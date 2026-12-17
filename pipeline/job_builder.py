@@ -139,6 +139,17 @@ def image_name(gender, full_name, announcement_text=None):
         prefix = text.split(name, 1)[0].strip(' -–—/:')
     if not prefix:
         prefix = GENDER_TITLE.get(gender, '')
+    head, sep, tail = name.partition(TITLE_SEP)
+    if sep:
+        # fullName already carries its honorific ("المرحوم الحاج / ..."). Merge the two instead of
+        # writing a second separator, and never write the same title word twice: the name gate
+        # stopped cases on lines like "المرحوم / المرحوم الحاج / ...".
+        words, seen = [], set()
+        for w in prefix.split() + head.split():
+            if w and w not in seen:
+                words.append(w)
+                seen.add(w)
+        return TITLE_SEP.join([' '.join(words), tail.strip()]) if words else tail.strip()
     return (prefix + TITLE_SEP + name) if prefix else name
 
 
