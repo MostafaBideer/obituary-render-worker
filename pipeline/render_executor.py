@@ -643,6 +643,20 @@ def _cycle_body(done):
         return done('gate', submissionId=sid, step='claim', reason=str(ex)[:180])
     st, c = call('POST', '/internal/intake-render/claim',
                  {'submissionId': sid, 'executorId': EXECUTOR_ID, 'job': job})
+    if st == 409 and source is not None and ('preview_variants' in str(c) or 'preview_source' in str(c)):
+        # 19 Dec 2026 (owner): an upload the server will not take as a portrait - a handwritten
+        # announcement sheet the app marked "announcement", or a source the renderer already reported
+        # unusable - is rendered as the no-photo design instead of stopping the case. One retry with the
+        # same entry and no source; the server decides the variants and the data is never invented.
+        try:
+            job_no_photo = job_builder.build_job(entry, source=None)
+        except (ValueError, job_builder.PolicyUnknown) as ex:
+            return done('gate', submissionId=sid, step='claim', reason=str(ex)[:180])
+        st, c = call('POST', '/internal/intake-render/claim',
+                     {'submissionId': sid, 'executorId': EXECUTOR_ID, 'job': job_no_photo})
+        if st == 200 and isinstance(c, dict):
+            job = job_no_photo
+            print('CLAIM_NO_PHOTO 200 previewId=%s' % c.get('previewId'))
     if st != 200 or not isinstance(c, dict):
         return done('lease' if _lease_error(st, c) else 'http', submissionId=sid, step='claim', reason=str(c)[:180])
     _write_durable(os.path.join(d, 'list_job.json'), job)
