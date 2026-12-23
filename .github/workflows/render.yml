@@ -1,14 +1,14 @@
 name: obituary-render-cycle
 
-# One render cycle per run. Started by the Supabase watchdog (workflow_dispatch) whenever a case is
-# waiting, and by hand from the Actions tab. No schedule: a run only exists when there is work, so the
-# free minutes are never burned on empty cycles.
+# One render cycle per run. Started by the Supabase watchdog (repository_dispatch) the moment a case is
+# waiting, and by hand from the Actions tab. The schedule is only a fallback for a lost dispatch.
+# Actions minutes are billed per run rounded up to the whole minute, so the number of runs is the cost:
+# every run is one billed minute even when it finishes in 15 s.
 on:
-  # The queue is checked every 10 minutes by this schedule; a run costs ~15 s when there is nothing to do.
-  # The Supabase watchdog (pg_cron, every minute) re-queues a case whose claim died, so the schedule only
-  # has to pick work up, never to repair it.
+  # Fallback only: the dispatch path starts a cycle in seconds, so this rarely finds work.
+  # Widened from every 10 minutes to every 30 on 23 Dec 2026 to cut billed runs.
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '*/30 * * * *'
   # The Supabase watchdog fires this the moment a case arrives, so a cycle starts in seconds
   # instead of waiting for the next schedule tick. The schedule stays as the fallback.
   repository_dispatch:
@@ -30,7 +30,7 @@ permissions:
 jobs:
   cycle:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
