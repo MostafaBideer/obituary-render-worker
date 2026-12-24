@@ -339,6 +339,13 @@ def job_inputs(claim):
     lost = [t for t, n in full_c.items() if img_c[t] < n]
     if lost:
         raise JobFieldError('imageName lacks name unit(s) of fullName: %s' % ' '.join(lost))
+    # the honorific is written once: "المرحوم / المرحوم الحاج / ..." reached the plate on case 31
+    honorific = job_builder.GENDER_TITLE.get(f['gender'])
+    if honorific:
+        n_hon = img_c[_norm(honorific)]
+        if n_hon > 1:
+            raise JobFieldError('imageName repeats the honorific %r %d times: %r'
+                                % (honorific, n_hon, f['imageName']))
     # the Hijri date drawn on the plate must be the one the job's calendar states
     if _norm(job_builder.hijri_part_ar(f['gregIso'])) not in _norm(f['dateText']):
         raise JobFieldError('dateText does not carry the job calendar Hijri date (%r vs %r)'

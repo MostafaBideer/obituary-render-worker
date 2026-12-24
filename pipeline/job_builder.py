@@ -36,6 +36,10 @@ CAL_QUALITY_DEFAULT = 'H'
 
 GENDER_TITLE = {'رجال': 'المرحوم', 'سيدات': 'المرحومة'}
 TITLE_SEP = ' / '
+# The separator as it actually arrives: "الحاج / دياب" and "الحاج /دياب" are the same line. Matching the
+# literal TITLE_SEP missed the unspaced form, so the honorific was prepended a second time
+# ("المرحوم / المرحوم الحاج / دياب ...") and that line went on the plate.
+TITLE_SEP_RE = re.compile(r'\s*/\s*')
 
 
 class PolicyUnknown(Exception):
@@ -139,8 +143,9 @@ def image_name(gender, full_name, announcement_text=None):
         prefix = text.split(name, 1)[0].strip(' -–—/:')
     if not prefix:
         prefix = GENDER_TITLE.get(gender, '')
-    head, sep, tail = name.partition(TITLE_SEP)
-    if sep:
+    m = TITLE_SEP_RE.search(name)
+    if m:
+        head, tail = name[:m.start()], name[m.end():]
         # fullName already carries its honorific ("المرحوم الحاج / ..."). Merge the two instead of
         # writing a second separator, and never write the same title word twice: the name gate
         # stopped cases on lines like "المرحوم / المرحوم الحاج / ...".
@@ -150,6 +155,11 @@ def image_name(gender, full_name, announcement_text=None):
                 words.append(w)
                 seen.add(w)
         return TITLE_SEP.join([' '.join(words), tail.strip()]) if words else tail.strip()
+    # no separator at all, and the name already opens with the honorific ("المرحوم الحاج دياب ..."):
+    # adding the title again is the same defect, so leave the line as the form wrote it.
+    honorific = GENDER_TITLE.get(gender, '')
+    if prefix and honorific and name.split()[:1] == [honorific]:
+        return name
     return (prefix + TITLE_SEP + name) if prefix else name
 
 
