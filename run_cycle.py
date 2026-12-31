@@ -46,7 +46,7 @@ def main():
         os.environ.setdefault('OBIT_WORK', WORK_ROOT)
         os.environ.setdefault('OBIT_LOG', os.path.join(WORK_ROOT, 'cycle.log.jsonl'))
         if os.environ.get('OBIT_API_BASE'):
-            print('TARGET override: %s' % os.environ['OBIT_API_BASE'])
+            print('TARGET override configured')
 
         import render_executor
 
