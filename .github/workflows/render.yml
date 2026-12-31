@@ -43,7 +43,7 @@ jobs:
             -H "Authorization: Bearer $INTAKE_RENDER_KEY" -H 'content-type: application/json' \
             -d '{"limit":3}' \
             https://xpxfxxjfdjsvtavzkyvf.supabase.co/functions/v1/api/internal/intake-render/list || true)
-          echo "queue: ${body:0:300}"
+          echo queue poll complete
           if printf '%s' "$body" | grep -q '"submissionId"'; then
             echo "has_work=true" >> "$GITHUB_OUTPUT"
           else
