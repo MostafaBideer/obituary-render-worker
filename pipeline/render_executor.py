@@ -18,7 +18,7 @@ frozen job for the same submission is 409 claim_conflict.
 This executor stops at /result. The review (pixelApproved, textApproved) and the publish chain
 belong to the admin in the app; this code never fabricates a review.
 """
-import hashlib, json, os, re, sys, urllib.request, urllib.error
+import builtins, hashlib, json, os, re, sys, urllib.request, urllib.error
 from PIL import Image
 
 import date_util, job_builder
@@ -84,15 +84,111 @@ LAST_ERR = [None, None]
 LAST_HEADERS = {}
 
 
+_SECRET_VALUES = set()
+_SENSITIVE_FIELD_RE = re.compile(
+    r'(?i)(?:^|[^a-z0-9])(?:authorization|auth|lease|token|secret|api[_-]?key|key(?:[_-]?(?:file|path|id))?|cookie|password|credential)(?:$|[^a-z0-9])|(?:Token|Key|Secret|Cookie|Password|Credential)$'
+)
+_SENSITIVE_LABEL = r'authorization|auth|lease(?:[_-]?token)?|access[_-]?token|refresh[_-]?token|id[_-]?token|token|api[_-]?key|key(?:[_-]?(?:file|path|id))?|secret|cookie|password|credential'
+_SENSITIVE_VALUE_RE = re.compile(
+    r'(?i)\b(?:' + _SENSITIVE_LABEL + r')\b\s*[:=]\s*(?:\x22([^\x22]*)\x22|\x27([^\x27]*)\x27|([^\s,;}]+))'
+)
+_SENSITIVE_ASSIGNMENT_RE = re.compile(
+    r'(?i)(\b(?:' + _SENSITIVE_LABEL + r')\b\s*[:=]\s*)(?:\x22[^\x22]*\x22|\x27[^\x27]*\x27|[^\s,;}]+)'
+)
+_BEARER_VALUE_RE = re.compile(r'(?i)\bBearer\s+(\S+)')
+_BEARER_RE = re.compile(r'(?i)\bBearer\s+\S+')
+
+
+def _remember_secret(value):
+    if value is None or isinstance(value, bool):
+        return
+    text = str(value)
+    if text and text != '<redacted>' and text.lower() not in ('null', 'none'):
+        _SECRET_VALUES.add(text)
+
+
+def _collect_sensitive_values(value):
+    if isinstance(value, dict):
+        for name, item in value.items():
+            if _SENSITIVE_FIELD_RE.search(str(name)) and not isinstance(item, (dict, list, tuple)):
+                _remember_secret(item)
+            _collect_sensitive_values(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _collect_sensitive_values(item)
+    elif isinstance(value, str):
+        for match in _SENSITIVE_VALUE_RE.finditer(value):
+            for item in match.groups():
+                if item is not None:
+                    _remember_secret(item)
+                    break
+        for match in _BEARER_VALUE_RE.finditer(value):
+            _remember_secret(match.group(1))
+        stripped = value.lstrip()
+        if stripped.startswith(('{', '[')):
+            try:
+                parsed = json.loads(value)
+            except (TypeError, ValueError):
+                return
+            _collect_sensitive_values(parsed)
+
+
+def _redact_text(value):
+    text = value
+    for secret in sorted(_SECRET_VALUES, key=len, reverse=True):
+        text = text.replace(secret, '<redacted>')
+    text = _SENSITIVE_ASSIGNMENT_RE.sub(r'\1<redacted>', text)
+    return _BEARER_RE.sub('Bearer <redacted>', text)
+
+
+def _redact_value(value):
+    if isinstance(value, dict):
+        return {
+            name: ('<redacted>' if _SENSITIVE_FIELD_RE.search(str(name)) else _redact_value(item))
+            for name, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_redact_value(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_redact_value(item) for item in value)
+    if isinstance(value, str):
+        stripped = value.lstrip()
+        if stripped.startswith(('{', '[')):
+            try:
+                parsed = json.loads(value)
+            except (TypeError, ValueError):
+                pass
+            else:
+                return json.dumps(_redact_value(parsed), ensure_ascii=False)
+        return _redact_text(value)
+    return value
+
+
+def _safe_print(*args, **kwargs):
+    cleaned = []
+    for item in args:
+        if not isinstance(item, (str, bytes, dict, list, tuple, int, float, bool, type(None))):
+            item = str(item)
+        elif isinstance(item, bytes):
+            item = str(item)
+        cleaned.append(_redact_value(item))
+    return builtins.print(*cleaned, **kwargs)
+
+
+print = _safe_print
+
+
 def _log(entry):
-    if entry.get('status') != 200:
-        LAST_ERR[:] = [entry.get('status'), entry.get('resp')]
+    _collect_sensitive_values(entry)
+    safe_entry = _redact_value(entry)
+    if safe_entry.get('status') != 200:
+        LAST_ERR[:] = [safe_entry.get('status'), safe_entry.get('resp')]
     if LOG_PATH:
         with open(LOG_PATH, 'a', encoding='utf-8') as f:
-            f.write(json.dumps(entry, ensure_ascii=False) + '\n')
+            f.write(json.dumps(safe_entry, ensure_ascii=False) + '\n')
 
 
-SECRET_HEADER_HINTS = ('auth', 'token', 'cookie', 'key', 'secret')
+SECRET_HEADER_HINTS = ('auth', 'token', 'cookie', 'key', 'secret', 'lease')
 
 
 def _redact_headers(h):
@@ -106,7 +202,9 @@ def call(method, path, body=None, headers=None, raw=None, want_bytes=False):
     url = BASE + path
     data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
     req = urllib.request.Request(url, data=data, method=method)
-    req.add_header('Authorization', 'Bearer ' + key())
+    api_key = key()
+    _remember_secret(api_key)
+    req.add_header('Authorization', 'Bearer ' + api_key)
     if raw is None and data is not None:
         req.add_header('content-type', 'application/json')
     for k, v in (headers or {}).items():
@@ -140,6 +238,8 @@ def _write_durable(path, obj):
     """Write + fsync so a crash right after a claim does not lose the lease."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + '.tmp'
+    if os.path.basename(path) in ('decision.json', 'state.json'):
+        obj = _redact_value(obj)
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(obj, f, ensure_ascii=False, indent=1); f.flush(); os.fsync(f.fileno())
     os.replace(tmp, path)
