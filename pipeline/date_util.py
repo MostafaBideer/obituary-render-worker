@@ -62,12 +62,14 @@ def weekday_name(d):
 
 
 def format_date_line(greg, hijri=None):
-    """The line drawn on the plate, as measured off the published reference (Dec 6 2026):
-    "الاثنين-٣٠ نوفمبر ٢٠٢٦ م-٢٠ جمادى الآخرة ١٤٤٨ هـ" — dashes tight, one space before "م" and before "هـ"."""
+    """The line drawn on the plate, in the shape the owner set on 19 Dec 2026:
+    "الإثنين - ٧ ديسمبر ٢٠٢٦مـ - ٢٧ جماد الآخرة ١٤٤٨ هـ" — «مـ» attached to the Gregorian year with
+    no space, one space before «هـ», and a single space on each side of the dashes (the old line
+    carried " م " as a separate word, which read as extra gaps between the two dates)."""
     hy, hm, hd = hijri if hijri else greg_to_hijri(greg)
-    greg_part = '%s %s %s م' % (arabic_digits(greg.day), GREG_MONTHS[greg.month - 1], arabic_digits(greg.year))
+    greg_part = '%s %s %sمـ' % (arabic_digits(greg.day), GREG_MONTHS[greg.month - 1], arabic_digits(greg.year))
     hijri_part = '%s %s %s هـ' % (arabic_digits(hd), HIJRI_MONTHS[hm - 1], arabic_digits(hy))
-    return '%s-%s-%s' % (weekday_name(greg), greg_part, hijri_part)
+    return ' - '.join((weekday_name(greg), greg_part, hijri_part))
 
 
 def format_date_line_recorded(greg, hijri=None):

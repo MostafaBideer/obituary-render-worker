@@ -8,10 +8,11 @@
    540.0,
    1144.0
   ],
-  "name_default": 44,
-  "date_default": 40,
-  "name_weight": "Black",
-  "date_weight": 700
+  "name_default": 53,
+  "date_default": 46,
+  "name_weight": "ExtraBold",
+  "date_weight": "Bold",
+  "note": "2 Jan 2027 (owner via Darsh): one size on every template - name Changa ExtraBold 53, date Baloo Bhaijaan 2 Bold 46, automatic shrink for a long name stays. 7 Dec 2026 reference fonts measured from the approved design."
  },
  "men_photo": {
   "name_center": [
@@ -22,10 +23,10 @@
    540.0,
    1144.0
   ],
-  "name_default": 44,
-  "date_default": 40,
-  "name_weight": "Black",
-  "date_weight": 700,
+  "name_default": 53,
+  "date_default": 46,
+  "name_weight": "ExtraBold",
+  "date_weight": "Bold",
   "photo": {
    "badge_center": [
     538,
@@ -39,6 +40,37 @@
     955
    ],
    "note": "published with-photo design: no ring is drawn above the portrait and the portrait is not clipped to a circle; it is a background-removed cutout over the crowd. Badge disc measured r=100 at (538,705); the portrait bbox 258-823 x 499-955 covers it with margin."
-  }
+  },
+  "note": "2 Jan 2027 (owner via Darsh): one size on every template - name Changa ExtraBold 53, date Baloo Bhaijaan 2 Bold 46, automatic shrink for a long name stays. 7 Dec 2026 reference fonts measured from the approved design."
+ },
+ "women_nophoto": {
+  "name_center": [
+   541.0,
+   1068.5
+  ],
+  "date_center": [
+   540.0,
+   1144.0
+  ],
+  "name_default": 53,
+  "date_default": 46,
+  "name_weight": "ExtraBold",
+  "date_weight": "Bold",
+  "note": "2 Jan 2027 (owner via Darsh): one size on every template - name Changa ExtraBold 53, date Baloo Bhaijaan 2 Bold 46, automatic shrink for a long name stays. 7 Dec 2026 reference fonts measured from the approved design."
+ },
+ "women_photo": {
+  "name_center": [
+   541.0,
+   1068.5
+  ],
+  "date_center": [
+   540.0,
+   1144.0
+  ],
+  "name_default": 53,
+  "date_default": 46,
+  "name_weight": "ExtraBold",
+  "date_weight": "Bold",
+  "note": "2 Jan 2027 (owner via Darsh): one size on every template - name Changa ExtraBold 53, date Baloo Bhaijaan 2 Bold 46, automatic shrink for a long name stays. 7 Dec 2026 reference fonts measured from the approved design."
  }
 }
